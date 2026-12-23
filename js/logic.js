@@ -6,14 +6,6 @@ const Logic = {
     do crypto.getRandomValues(buf); while (buf[0] >= limit);
     return buf[0] % n;
   },
-  shuffle(list) {
-    const a = list.slice();
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Logic.randInt(i + 1);
-      [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-  },
   fullBag() {
     return CONFIG.BAG_BALLS.flatMap(b => Array(b.count).fill(b.mult));
   },
@@ -85,19 +77,16 @@ const Logic = {
     }
     return { mult, entry };
   },
-  dealCards() {
-    return Logic.shuffle([
-      ...Array(CONFIG.CARD_WIN_COUNT).fill('win'),
-      ...Array(CONFIG.CARD_LOSE_COUNT).fill('lose'),
-    ]);
-  },
-  pickCard(s, bet, layout, index) {
-    const win = layout[index] === 'win';
+  /* 猜杯：球的位置由洗牌動畫真實追蹤，這裡只負責對答案 */
+  pickCup(s, bet, chosen, ball) {
+    const hit = chosen === ball;
     return Logic.settle(s, {
-      table: '翻牌', bet, mult: win ? CONFIG.CARD_WIN_MULT : CONFIG.CARD_LOSE_MULT,
-      detail: `第 ${index + 1} 張，${win ? '幸運牌' : '地雷牌'}`,
+      table: '猜杯', bet, mult: hit ? CONFIG.CUP_WIN_MULT : CONFIG.CUP_LOSE_MULT,
+      detail: hit ? `選${Logic.slotName(chosen)}，找到球了` : `選${Logic.slotName(chosen)}，球在${Logic.slotName(ball)}`,
     });
   },
+  slotName(i) { return CONFIG.CUP_COUNT === 3 ? ['左邊', '中間', '右邊'][i] : `第 ${i + 1} 杯`; },
+  cupSpeed(s) { return Math.max(CONFIG.CUP_MIN_MS, CONFIG.CUP_SWAP_MS - s.winStreak * CONFIG.CUP_STREAK_FASTER_MS); },
 
   topUpCost(rounds, chips) { return rounds * CONFIG.CASH_PER_ROUND + chips; },
   topUp(s, rounds, chips) {

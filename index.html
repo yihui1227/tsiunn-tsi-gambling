@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#465522">
 <meta name="description" content="用 $500 滾到 $1500，向圓滾滾的非洲金蟾蜍買一張通行證。">
 <title>金蟾蜍地下賭場</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="assets/toad-idle.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -32,46 +32,50 @@
         <div class="stat"><span class="lbl">剩餘回合</span><b id="rounds"></b></div>
         <div class="stat" id="streak-box"><span class="lbl">連勝</span><b id="streak"></b><span class="lamp" id="lamp"></span></div>
       </header>
-
       <button class="cashout" id="cashout" hidden>收手領獎勵</button>
 
-      <main class="room">
-        <section class="stage" aria-label="莊家金蟾蜍">
-          <div class="backdrop">
-            <canvas id="boss" role="img" aria-label="圓滾滾、眼神空洞的金蟾蜍"></canvas>
-            <div class="burst" id="burst"></div>
+      <!-- 大廳：一整張插圖，三張桌子可以點 -->
+      <main class="page lobby" id="lobby">
+        <div class="art">
+          <picture>
+            <source media="(max-width: 999px)" srcset="assets/tall.png">
+            <img src="assets/lobby.png" alt="金蟾蜍坐在地下賭場中央，前面有三張賭桌">
+          </picture>
+          <button class="spot" data-table="dice" aria-pressed="false"><span>骰子桌</span></button>
+          <button class="spot" data-table="bag" aria-pressed="false"><span>抽袋桌</span></button>
+          <button class="spot" data-table="cups" aria-pressed="false"><span>猜杯桌</span></button>
+        </div>
+        <section class="talk" id="talk" aria-live="polite"></section>
+      </main>
+
+      <!-- 賭桌：每張桌子的完整頁面 -->
+      <main class="page room" id="room" hidden>
+        <div class="scene">
+          <div class="art">
+            <img src="assets/table.png" alt="">
+            <div class="toad" id="toad"><img id="toad-img" src="assets/toad-idle.png" alt="金蟾蜍"></div>
           </div>
+          <div class="burst" id="burst"></div>
+          <div class="felt" data-game="dice">
+            <div class="cam"><div class="throw" id="throw"><div class="cube" id="cube"></div></div><div class="shadow" id="shadow"></div></div>
+          </div>
+          <div class="felt" data-game="bag">
+            <img class="bag" id="bag" src="assets/bag.png" alt="">
+            <div class="ball" id="ball"></div>
+          </div>
+          <div class="felt" data-game="cups" id="cups"></div>
+          <button class="back" id="back" data-b>回大廳</button>
           <p class="speech" id="speech" aria-live="polite"></p>
-        </section>
-
-        <section class="table" aria-label="賭桌">
-          <div class="tabs" id="tabs">
-            <button data-table="dice" aria-pressed="true">骰子桌</button>
-            <button data-table="bag" aria-pressed="false">抽袋桌</button>
-            <button data-table="cards" aria-pressed="false">翻牌桌</button>
-          </div>
-
-          <div class="felt">
-            <div class="game" data-game="dice">
-              <div class="play"><div class="die" id="die"></div></div>
-              <div class="choices">
-                <button class="opt" data-pick="odd" aria-pressed="true">奇數<small>1 3 5</small></button>
-                <button class="opt" data-pick="even" aria-pressed="false">偶數<small>2 4 6</small></button>
-              </div>
-            </div>
-            <div class="game" data-game="bag" hidden>
-              <div class="play bagplay">
-                <div class="ball" id="ball"></div>
-                <canvas id="bag"></canvas>
-              </div>
-              <div class="pool" id="pool"></div>
-            </div>
-            <div class="game" data-game="cards" hidden>
-              <div class="play cards" id="cards"></div>
-            </div>
-          </div>
+        </div>
+        <section class="panel">
+          <h1 id="room-name"></h1>
+          <p class="rule" id="room-rule"></p>
           <div class="result" id="result" role="status"></div>
-
+          <div class="choices" data-game="dice">
+            <button class="opt" data-pick="odd" aria-pressed="true">奇數<small>1 3 5</small></button>
+            <button class="opt" data-pick="even" aria-pressed="false">偶數<small>2 4 6</small></button>
+          </div>
+          <div class="pool" data-game="bag" id="pool"></div>
           <div class="bet">
             <button class="sq" id="bet-down" aria-label="減少下注">-</button>
             <div class="bet-val"><span class="lbl">下注</span><b id="bet"></b></div>
@@ -80,15 +84,6 @@
             <button id="bet-max">全下</button>
           </div>
           <button class="go" id="go"></button>
-        </section>
-
-        <section class="log" aria-label="歷史紀錄">
-          <div class="log-head">
-            <h2>紀錄</h2>
-            <button id="sound" aria-pressed="true">音效 開</button>
-            <button id="restart">重新開始</button>
-          </div>
-          <ol id="log"></ol>
         </section>
       </main>
     </div>
@@ -105,7 +100,6 @@
 </div>
 <script src="js/config.js"></script>
 <script src="js/logic.js"></script>
-<script src="js/sprites.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

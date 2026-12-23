@@ -11,7 +11,7 @@ Settings → Pages → Source 選「Deploy from a branch」→ Branch 選 `main`
 
 ## 調整規則
 
-所有數字都在 [`js/config.js`](js/config.js)：起始籌碼、目標、回合數、各桌倍率、球池、是否放回、儲值價格。
+所有數字都在 [`js/config.js`](js/config.js)：起始籌碼、目標、回合數、各桌倍率、球池、是否放回、猜杯難度、儲值價格。
 
 ## 操作
 
@@ -25,7 +25,7 @@ Settings → Pages → Source 選「Deploy from a branch」→ Branch 選 `main`
 | --- | --- |
 | `js/config.js` | 遊戲參數 |
 | `js/logic.js` | 規則與結算 |
-| `js/sprites.js` | 金蟾蜍、徽章、卡牌圖案（程式繪製的像素圖） |
 | `js/game.js` | 畫面、動畫、音效、流程 |
+| `assets/` | 金蟾蜍、場景與道具圖（以 Canva AI 生成） |
 
 字型：[Cubic 11 俐方體11號](https://github.com/ACh-K/Cubic-11)（SIL OFL 1.1），由 jsDelivr 載入。
