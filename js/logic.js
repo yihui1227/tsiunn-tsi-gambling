@@ -77,12 +77,12 @@ const Logic = {
     }
     return { mult, entry };
   },
-  /* 猜杯：球的位置由洗牌動畫真實追蹤，這裡只負責對答案 */
+  /* 猜杯：小蟾蜍的位置由洗牌動畫真實追蹤，這裡只負責對答案 */
   pickCup(s, bet, chosen, ball) {
     const hit = chosen === ball;
     return Logic.settle(s, {
       table: '猜杯', bet, mult: hit ? CONFIG.CUP_WIN_MULT : CONFIG.CUP_LOSE_MULT,
-      detail: hit ? `選${Logic.slotName(chosen)}，找到球了` : `選${Logic.slotName(chosen)}，球在${Logic.slotName(ball)}`,
+      detail: hit ? `選${Logic.slotName(chosen)}，找到小蟾蜍了` : `選${Logic.slotName(chosen)}，小蟾蜍在${Logic.slotName(ball)}`,
     });
   },
   slotName(i) { return CONFIG.CUP_COUNT === 3 ? ['左邊', '中間', '右邊'][i] : `第 ${i + 1} 杯`; },

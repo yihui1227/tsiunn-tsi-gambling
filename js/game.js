@@ -48,8 +48,8 @@ const TABLES = {
     rule: `猜骰子朝上的點數是奇數還是偶數。猜中拿回下注 ×${CONFIG.DICE_WIN_MULT}，猜錯歸零。` },
   bag: { name: '抽袋桌', go: '抽一球', idle: CONFIG.BAG_REPLACE ? '每次抽 1 球，抽完放回' : '每次抽 1 球，抽完不放回',
     rule: `袋子裡有 ${Logic.fullBag().length} 顆球：${bagOdds(0)?.count ?? 0} 顆空包彈歸零，其他是 ${CONFIG.BAG_BALLS.filter(b => b.mult).map(b => `×${b.mult}`).join('、')}。抽到幾倍就拿回幾倍。` },
-  cups: { name: '猜杯桌', go: '開始洗杯', idle: '看清楚球在哪個杯子',
-    rule: `先看球在哪裡，杯子蓋上洗牌後把它找出來。選對拿回下注 ×${CONFIG.CUP_WIN_MULT}，選錯歸零。連勝越多，洗得越快。` },
+  cups: { name: '猜杯桌', go: '開始洗杯', idle: '看清楚小蟾蜍躲在哪',
+    rule: `先看小蟾蜍在哪，杯子蓋上洗牌後把牠找出來。選對拿回下注 ×${CONFIG.CUP_WIN_MULT}，選錯歸零。連勝越多，洗得越快。` },
 };
 const LINES = {
   hello: ['挑一張桌子吧，呱。', '（盯著你，但好像又沒在看你）'],
@@ -57,8 +57,9 @@ const LINES = {
   bag: ['十顆球，六顆是空氣。', '不要摸到我的零食。'],
   cups: ['眼睛要跟緊喔。', '我手短，但是很快。'],
   win: ['呱。你贏了。', '運氣不錯嘛，呱。', '我的籌碼……'],
-  big: ['呱？！那顆球怎麼在裡面！'],
-  streak: ['小蟾蜍爬上來看熱鬧了。', '我頭上越來越重了。'],
+  big: ['嗚……那是我存很久的……'],
+  streak: ['又贏？你是不是偷看！', '我要生氣了，呱！'],
+  bet: ['下這麼大？我喜歡。', '籌碼的味道……好香。'],
   lose: ['籌碼好吃。', '謝謝招待，呱。', '再來一次嘛。'],
   rich: ['夠買通行證了，要收手嗎？'],
 };
@@ -68,10 +69,10 @@ const say = key => { $('speech').textContent = line(key); };
 let moodTimer;
 function mood(m, ms = 2400) {
   clearTimeout(moodTimer);
-  $('toad-img').src = `assets/toad-${m}.png`;
+  $('toad-img').src = `assets/toad-${m}.webp`;
   if (m !== 'idle') moodTimer = setTimeout(() => mood('idle'), ms);
 }
-['smug', 'shock', 'burp'].forEach(m => { new Image().src = `assets/toad-${m}.png`; });
+['smug', 'shock', 'burp', 'happy', 'angry', 'cry', 'greedy'].forEach(m => { new Image().src = `assets/toad-${m}.webp`; });
 
 /* ---------- 換頁 ---------- */
 function goLobby() {
@@ -80,6 +81,7 @@ function goLobby() {
 }
 function showTable(name) {
   document.querySelectorAll('.spot').forEach(b => b.setAttribute('aria-pressed', b.dataset.table === name));
+  $('lobby').classList.toggle('picked', !!name);
   if (!name) {
     $('talk').innerHTML = `<p>${line('hello')}</p><div class="row"><button id="open-log">紀錄</button><button id="sound"></button><button id="restart">重來</button></div>`;
     const label = () => { $('sound').textContent = `音效 ${soundOn ? '開' : '關'}`; };
@@ -116,7 +118,7 @@ function render(shown = {}) {
     $('lamp').style.visibility = S.winStreak ? 'visible' : 'hidden';
     $('streak-box').classList.toggle('on', S.winStreak > 0);
     $('cashout').hidden = !Logic.canCashOut(S);
-    renderPool(); renderStack();
+    renderPool();
   }
   if (!busy) bet = Logic.clampBet(S, bet);
   $('bet').textContent = money(bet);
@@ -128,15 +130,6 @@ function render(shown = {}) {
   $('bet-half').disabled = $('bet-max').disabled = !ok;
   document.querySelectorAll('.opt').forEach(b => { b.disabled = busy; });
   $('cashout').disabled = $('back').disabled = busy;
-}
-/* 每連勝一場，頭上多疊一隻小蟾蜍（最多 3 隻） */
-function renderStack() {
-  $('toad').querySelectorAll('.mini').forEach(m => m.remove());
-  for (let i = 0; i < Math.min(3, S.winStreak); i++) {
-    const m = new Image(); m.className = 'mini'; m.src = 'assets/toad-idle.png'; m.alt = '';
-    m.style.bottom = `${92 + i * 23}%`; m.style.left = `${33 + (i % 2) * 4}%`;
-    $('toad').append(m);
-  }
 }
 function renderLog(ol) {
   ol.replaceChildren(...S.history.slice().reverse().map(h => {
@@ -165,41 +158,82 @@ function clearResult() {
   if (table === 'cups') buildCups();
 }
 
-/* ---------- 立體骰：六個面的方塊，擲出的點數轉到正上方 ---------- */
+/* ---------- 像素立體骰：在很小的畫布上算 3D，再放大成硬邊像素 ---------- */
+const DIE = { w: 132, h: 92, size: 25, tilt: -50 };
 const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-const UP = { 1: [90, 0], 2: [0, 0], 3: [0, -90], 4: [0, 90], 5: [180, 0], 6: [-90, 0] };   // [rotateX, rotateZ]
-function buildCube() {
-  $('cube').innerHTML = [1, 2, 3, 4, 5, 6].map(n => `<i class="f${n}">${PIPS[n].map(p => `<b style="grid-area:${Math.floor(p / 3) + 1}/${p % 3 + 1}"></b>`).join('')}</i>`).join('');
-  poseCube(5, -28);
+const UP = { 1: [90, 0], 2: [0, 0], 3: [0, -90], 4: [0, 90], 5: [180, 0], 6: [-90, 0] };   // 讓該面朝上的 [繞X, 繞Z]
+const FACES = [   // n = 點數、N = 法線、U/V = 貼圖方向（相對兩面相加為 7）
+  { n: 1, N: [0, 0, 1], U: [1, 0, 0], V: [0, 1, 0] }, { n: 6, N: [0, 0, -1], U: [-1, 0, 0], V: [0, 1, 0] },
+  { n: 3, N: [1, 0, 0], U: [0, 0, -1], V: [0, 1, 0] }, { n: 4, N: [-1, 0, 0], U: [0, 0, 1], V: [0, 1, 0] },
+  { n: 2, N: [0, -1, 0], U: [1, 0, 0], V: [0, 0, 1] }, { n: 5, N: [0, 1, 0], U: [1, 0, 0], V: [0, 0, -1] },
+];
+const TEX = Object.fromEntries(FACES.map(({ n }) => [n, Array.from({ length: 289 }, (_, i) => {   // 17×17 貼圖
+  const x = i % 17, y = Math.floor(i / 17), r = n === 1 ? 2 : 1;
+  const pip = PIPS[n].some(p => Math.abs(x - (4 + p % 3 * 4)) <= r && Math.abs(y - (4 + Math.floor(p / 3) * 4)) <= r);
+  return pip ? (n === 1 ? 2 : 1) : x === 0 || y === 0 || x === 16 || y === 16 ? 3 : 0;
+})]));
+const SHADES = [['#fffbe6', '#2b2110', '#a83c14', '#d9c27c'], ['#ecdca0', '#2b2110', '#8c300e', '#bf9f58'], ['#cdb26a', '#231a0b', '#74270b', '#94733a']];
+const rad = d => d * Math.PI / 180;
+const mul = (a, b) => a.map((_, i) => { const r = Math.floor(i / 3) * 3, c = i % 3; return a[r] * b[c] + a[r + 1] * b[c + 3] + a[r + 2] * b[c + 6]; });
+const app = (m, v) => [0, 3, 6].map(r => m[r] * v[0] + m[r + 1] * v[1] + m[r + 2] * v[2]);
+const rotX = d => { const c = Math.cos(rad(d)), s = Math.sin(rad(d)); return [1, 0, 0, 0, c, -s, 0, s, c]; };
+const rotY = d => { const c = Math.cos(rad(d)), s = Math.sin(rad(d)); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
+const rotZ = d => { const c = Math.cos(rad(d)), s = Math.sin(rad(d)); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
+const diePose = (n, yaw, spin = 0) => mul(rotY(yaw + spin * 150), mul(rotX(UP[n][0] + spin * 360), mul(rotY(spin * 190), rotZ(UP[n][1] - spin * 300))));
+
+function drawDie(pose, px = 0, lift = 0) {
+  const g = $('die').getContext('2d'), { w, h, size: s } = DIE;
+  const img = g.createImageData(w, h), solid = new Uint8Array(w * h);
+  const cx = Math.round(w / 2 + px), ground = 54, cy = Math.round(ground - lift);
+  const put = (i, hex, a = 255) => { const v = parseInt(hex.slice(1), 16); img.data.set([v >> 16, v >> 8 & 255, v & 255, a], i * 4); };
+  const sw = Math.max(9, 25 - lift * .16), sh = sw * .62;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const e = ((x - cx) / sw) ** 2 + ((y - ground - 9) / sh) ** 2;
+    if (e < .8 || (e < 1 && (x + y) % 2)) put(y * w + x, '#0f1a05', 150);
+  }
+  const m = mul(rotX(DIE.tilt), pose);
+  for (const f of FACES) {
+    const N = app(m, f.N); if (N[2] <= .02) continue;            // 背對鏡頭的面不畫
+    const U = app(m, f.U), V = app(m, f.V), det = U[0] * V[1] - U[1] * V[0];
+    const light = -N[1] * .75 - N[0] * .3 + N[2] * .25, tone = SHADES[light > .55 ? 0 : light > .12 ? 1 : 2];
+    const ox = cx + N[0] * s / 2, oy = cy + N[1] * s / 2;
+    for (let y = Math.max(0, cy - s); y < Math.min(h, cy + s); y++) for (let x = Math.max(0, cx - s); x < Math.min(w, cx + s); x++) {
+      const dx = x + .5 - ox, dy = y + .5 - oy;
+      const u = (dx * V[1] - dy * V[0]) / det / s + .5, v = (dy * U[0] - dx * U[1]) / det / s + .5;
+      if (u < 0 || v < 0 || u >= 1 || v >= 1) continue;
+      put(y * w + x, tone[TEX[f.n][Math.floor(v * 17) * 17 + Math.floor(u * 17)]]); solid[y * w + x] = 1;
+    }
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {       // 外框
+    const i = y * w + x;
+    if (!solid[i] && ((x && solid[i - 1]) || (x < w - 1 && solid[i + 1]) || (y && solid[i - w]) || (y < h - 1 && solid[i + w]))) put(i, '#2b2110');
+  }
+  g.putImageData(img, 0, 0);
 }
-const cubePose = (n, spin = 0) => `rotateX(${UP[n][0] + spin * 360}deg) rotateY(${spin * 180}deg) rotateZ(${UP[n][1] - spin * 360}deg)`;
-function poseCube(n, yaw) {
-  $('cube').style.transform = cubePose(n);
-  $('throw').style.transform = `translate3d(0, 0, 0) rotateY(${yaw}deg)`;
-  $('shadow').style.transform = `translateY(37px) rotateY(${yaw}deg) rotateX(90deg)`;
-}
-async function rollCube(face) {
-  const yaw = (Logic.randInt(2) ? 1 : -1) * (20 + Logic.randInt(16));
-  poseCube(face, yaw);
-  if (calm) return wait(250);
-  const ms = 1500, at3 = (x, y, z, r) => `translate3d(${x}px, ${y}px, ${z}px) rotateY(${yaw + r}deg)`;
-  $('cube').animate([{ transform: cubePose(face, 4) }, { transform: cubePose(face) }], { duration: ms * .86, easing: 'cubic-bezier(.2, .6, .35, 1)' });
-  $('throw').animate([
-    { transform: at3(-190, -150, 60, -200), easing: 'ease-in' }, { transform: at3(-95, 0, 30, -120), offset: .28, easing: 'ease-out' },
-    { transform: at3(-40, -84, 10, -70), offset: .46, easing: 'ease-in' }, { transform: at3(0, 0, 0, -30), offset: .64, easing: 'ease-out' },
-    { transform: at3(8, -26, 0, -12), offset: .75, easing: 'ease-in' }, { transform: at3(4, 0, 0, 0), offset: .86 }, { transform: at3(0, 0, 0, 0) }], { duration: ms });
-  $('shadow').animate([{ opacity: 0 }, { opacity: .1, offset: .55 }, { opacity: .5 }], { duration: ms });
-  for (const t of [420, 540, 330]) { await wait(t); SFX.tick(); }
-  await wait(450);
+async function rollDie(face) {
+  const yaw = (Logic.randInt(2) ? 1 : -1) * (22 + Logic.randInt(16)), end = diePose(face, yaw);
+  if (calm) { drawDie(end); return wait(250); }
+  const hops = [[0, .34, 40], [.34, .62, 26], [.62, .82, 12], [.82, .93, 4]], T = 1500, start = performance.now();
+  let hop = 0;
+  for (let t = 0; t < 1;) {
+    t = Math.min(1, (performance.now() - start) / T);
+    const k = hops.findIndex(([a, b]) => t >= a && t < b), [a, b, high] = hops[k] || [0, 1, 0];
+    const p = (t - a) / (b - a), lift = k < 0 ? 0 : k === 0 ? high * (1 - p * p) : high * 4 * p * (1 - p);
+    if (k !== hop) { SFX.tick(); hop = k; }
+    const ease = Math.min(1, t / .93), spin = (1 - ease) ** 2 * 2.2;
+    drawDie(diePose(face, yaw, spin), -62 * (1 - ease) ** 1.7, lift);
+    await sleep(33);
+  }
+  drawDie(end); await wait(300);
 }
 
 /* ---------- 猜杯：每個杯子的位置都真的在移動，跟得上就找得到 ---------- */
 const slotX = i => `calc(var(--gap) * ${i - (CONFIG.CUP_COUNT - 1) / 2})`;
 function buildCups() {
-  const pea = new Image(); pea.className = 'pea'; pea.src = 'assets/ball.png'; pea.alt = ''; pea.style.visibility = 'hidden';
+  const pea = new Image(); pea.className = 'pea'; pea.src = 'assets/baby.png'; pea.alt = ''; pea.style.visibility = 'hidden';
   const list = Array.from({ length: CONFIG.CUP_COUNT }, (_, i) => {
     const c = document.createElement('button');
-    c.className = 'cup'; c.disabled = true; c.innerHTML = '<img src="assets/cup.png" alt="">';
+    c.className = 'cup'; c.disabled = true; c.innerHTML = '<img src="assets/cup.webp" alt="">';
     c.style.transform = `translateX(${slotX(i)})`;
     c.onclick = () => chooseCup(i);
     return c;
@@ -214,20 +248,23 @@ function placePea() {
 async function swapCups(a, b, ms) {
   const { list, slot } = cups, from = [slot[a], slot[b]];
   [slot[a], slot[b]] = [slot[b], slot[a]];
-  [[a, from[0], from[1], 26, 1.08, 3], [b, from[1], from[0], -20, .92, 1]].forEach(([i, s, e, y, k, z]) => {
+  const moves = [[a, from[0], from[1], 26, 1.08, 3], [b, from[1], from[0], -20, .92, 1]].map(([i, s, e, y, k, z]) => {
     list[i].style.zIndex = z;
     list[i].style.transform = `translateX(${slotX(e)})`;
-    list[i].animate([
+    return list[i].animate([
       { transform: `translate(${slotX(s)}, 0px) scale(1)` },
       { transform: `translate(${slotX((s + e) / 2)}, ${y}px) scale(${k})` },
       { transform: `translate(${slotX(e)}, 0px) scale(1)` }], { duration: ms, easing: 'linear' });
   });
-  SFX.tick(); await sleep(ms + 25);
+  SFX.tick();
+  await Promise.race([Promise.all(moves.map(m => m.finished)), sleep(ms * 4)]);   // 裝置再慢也等這次交換播完
+  moves.forEach(m => m.finish());
+  await sleep(25);
 }
 async function playCups() {
   const n = CONFIG.CUP_COUNT, ms = Logic.cupSpeed(S);
   cups.ball = Logic.randInt(n);
-  $('result').textContent = '球在這裡，看好了';
+  $('result').textContent = '小蟾蜍在這裡，看好了';
   placePea(); cups.list.forEach(c => c.classList.add('up')); await sleep(1300);
   cups.list.forEach(c => c.classList.remove('up')); await sleep(420);
   cups.pea.style.visibility = 'hidden';
@@ -241,7 +278,7 @@ async function playCups() {
     c.disabled = false; c.classList.add('live'); c.style.zIndex = '';
     c.setAttribute('aria-label', `${Logic.slotName(cups.slot[i])}的杯子`);
   });
-  $('result').textContent = '球在哪個杯子？';
+  $('result').textContent = '小蟾蜍在哪個杯子？';
   $('go').textContent = '選一個杯子';
   cups.list[cups.slot.indexOf(Math.floor(n / 2))].focus({ preventScroll: true });
 }
@@ -262,9 +299,10 @@ async function play() {
   clearResult();
   busy = true;
   render({ balance: S.balance - bet, rounds: S.roundsLeft - 1, keepStreak: true });   // 畫面先扣注
+  if (bet >= S.balance / 2) { mood('greedy', 9000); say('bet'); } else mood('idle');
   if (table === 'dice') {
     const { face, entry } = Logic.rollDice(S, bet, pick); save();   // 結果先存檔，重新整理也躲不掉
-    await rollCube(face);
+    await rollDie(face);
     finish(entry, `骰出 ${face}，`);
   } else if (table === 'bag') {
     const { mult, entry } = Logic.drawBall(S, bet); save();
@@ -285,8 +323,10 @@ async function finish(e, prefix = '') {
   r.textContent = prefix + (e.win ? `贏 +${money(e.net)}` : `沒中 ${money(e.net)}`);
   if (e.bonus) r.append(Object.assign(document.createElement('small'), { textContent: `含連勝加成 +$${e.bonus}` }));
   render();
-  if (e.win) { SFX.win(); coins(); mood('shock'); } else { SFX.lose(); mood('smug'); }
-  say(Logic.canCashOut(S) ? 'rich' : !e.win ? 'lose' : e.mult >= 5 ? 'big' : S.winStreak > 1 ? 'streak' : 'win');
+  if (e.win) { SFX.win(); coins(); } else SFX.lose();
+  const huge = e.bet >= (S.balance - e.net) / 2;   // 這一把押了一半以上
+  mood(e.win ? (Logic.canCashOut(S) || e.mult >= 5 || huge ? 'cry' : S.winStreak > 1 ? 'angry' : 'shock') : huge ? 'happy' : 'smug', 4000);
+  say(Logic.canCashOut(S) ? 'rich' : !e.win ? 'lose' : e.mult >= 5 || huge ? 'big' : S.winStreak > 1 ? 'streak' : 'win');
   const rescue = Logic.needsRescue(S);
   await wait(rescue ? 1700 : 500);
   busy = false; render();
@@ -311,7 +351,7 @@ function closeBox() {
   $('overlay').hidden = true; $('overlay').replaceChildren(); $('view').inert = false;
   (at === 'room' ? $('go') : document.querySelector('.spot')).focus({ preventScroll: true });
 }
-const portrait = mood => `<img class="portrait" src="assets/toad-${mood}.png" alt="">`;
+const portrait = mood => `<img class="portrait" src="assets/toad-${mood}.webp" alt="">`;
 function openIntro() {
   const text = `你在 28 號道路抄近路時，不小心誤闖了『金蟾蜍地下賭場』！
 莊家是一隻圓滾滾、眼神空洞的非洲金蟾蜍。
@@ -366,8 +406,10 @@ function openRescue() {
       <div class="ctl"><button id="c0">清除</button><output id="c"></output>${CONFIG.CHIP_QUICK_ADD.map(n => `<button data-chip="${n}">+$${n}</button>`).join('')}</div></div>
     <div class="total"><span>請把現金放進收銀機</span><b id="sum"></b></div>
     <p id="need" role="status"></p>
+    <label class="pass"><span>儲值密碼</span><input id="pass" type="password" autocomplete="off" autocapitalize="off" placeholder="請工作人員輸入"></label>
     <div class="row"><button id="leave">${rich ? '收手領獎勵' : '放棄離場'}</button><button class="primary" id="pay">確認儲值</button></div>`);
   const draw = () => {
+    $('need').className = '';
     $('r').textContent = r; $('c').textContent = money(c); $('sum').textContent = money(Logic.topUpCost(r, c));
     $('r-').disabled = r === 0; $('c0').disabled = c === 0;
     const lackR = S.roundsLeft + r <= 0, lackC = S.balance + c < CONFIG.MIN_BET;
@@ -379,16 +421,22 @@ function openRescue() {
   $('r+').onclick = () => { r++; draw(); };
   $('c0').onclick = () => { c = 0; draw(); };
   $('overlay').querySelectorAll('[data-chip]').forEach(b => { b.onclick = () => { c += +b.dataset.chip; SFX.tick(); draw(); }; });
-  $('pay').onclick = () => { Logic.topUp(S, r, c); save(); SFX.coin(); if (at === 'room') { clearResult(); say(table); } closeBox(); render(); };
+  $('pass').onkeydown = e => { if (e.key === 'Enter' && !$('pay').disabled) $('pay').click(); };
+  $('pay').onclick = () => {
+    if ($('pass').value !== CONFIG.TOPUP_PASSWORD) {
+      $('need').className = 'err'; $('need').textContent = $('pass').value ? '密碼不對，請再輸入一次。' : '請先輸入儲值密碼。';
+      SFX.lose(); $('pass').value = ''; $('pass').focus(); return;
+    }
+    Logic.topUp(S, r, c); save(); SFX.coin(); if (at === 'room') { clearResult(); say(table); } closeBox(); render(); };
   $('leave').onclick = () => endGame(rich ? 'win' : 'quit');
-  draw(); (rich ? $('leave') : $('pay')).focus();
+  draw(); (rich ? $('leave') : $('r+')).focus();
 }
 function endGame(kind) {
   S.finished = kind; save(); render();
   const win = kind === 'win';
-  openBox(`<div class="trophy">${portrait(win ? 'burp' : 'smug')}${win ? '<img class="badge" src="assets/badge.png" alt="賭場徽章">' : ''}</div>
+  openBox(`<div class="trophy">${portrait(win ? 'burp' : 'happy')}${win ? '<img class="badge" src="assets/badge.webp" alt="賭場徽章">' : ''}</div>
     <h1>${win ? '恭喜過關！' : '挑戰失敗'}</h1>
-    <p>${win ? '金蟾蜍打了個嗝，把通行證塞進你手裡。獲得賭場徽章，前往下一關！' : '金蟾蜍打了個哈欠，把你推回 28 號道路。下次再來。'}</p>
+    <p>${win ? '金蟾蜍打了個嗝，把通行證塞進你手裡。獲得賭場徽章，前往下一關！' : '金蟾蜍笑到肚子一直抖，把你推回 28 號道路。下次再來。'}</p>
     <dl><dt>最終籌碼</dt><dd>${money(S.balance)}</dd><dt>總回合數</dt><dd>${S.roundsPlayed}</dd>
       <dt>最高連勝</dt><dd>${S.bestStreak}</dd><dt>累積儲值現金</dt><dd>${money(S.totalCashSpent)}</dd></dl>
     <ol id="end-log" tabindex="0" aria-label="每回合紀錄"></ol>
@@ -403,7 +451,7 @@ function press(key) {
   const scope = $('overlay').hidden ? $('view') : $('overlay');
   if (key === 'b') { [...scope.querySelectorAll('[data-b]')].find(b => b.offsetParent)?.click(); return; }
   const active = scope.contains(document.activeElement) ? document.activeElement : null;
-  const list = [...scope.querySelectorAll('button:not(:disabled)')].filter(b => b.offsetParent);
+  const list = [...scope.querySelectorAll('button:not(:disabled), input')].filter(b => b.offsetParent);
   if (!active) { (scope.querySelector('.primary:not(:disabled), .go:not(:disabled)') || list[0])?.focus(); return; }
   if (key === 'a') { active.click(); return; }
   const mid = el => { const q = el.getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; };
@@ -420,6 +468,7 @@ function press(key) {
 }
 addEventListener('keydown', e => {
   const k = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', z: 'a', x: 'b', Escape: 'b' }[e.key];
+  if (e.target.matches('input') && !['ArrowUp', 'ArrowDown'].includes(e.key)) return;   // 正在打密碼
   if (!k || e.ctrlKey || e.metaKey || e.altKey || (e.repeat && (k === 'a' || k === 'b'))) return;
   e.preventDefault(); press(k);
 });
@@ -441,5 +490,5 @@ $('bet-max').onclick = () => setBet(S.balance);
 $('go').onclick = play;
 $('cashout').onclick = () => { if (!busy && Logic.canCashOut(S)) endGame('win'); };
 /* ---------- 啟動 ---------- */
-buildCube(); goLobby();
+drawDie(diePose(5, 30)); goLobby();
 { const saved = load(); saved ? openResume(saved) : openIntro(); }

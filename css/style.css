@@ -18,7 +18,7 @@ body {
   background: var(--olive-d) conic-gradient(var(--olive-dd) 25%, transparent 0 50%, var(--olive-dd) 0 75%, transparent 0) 0 0 / 16px 16px;
 }
 * { scrollbar-color: var(--shade) transparent; scrollbar-width: thin; }
-img { image-rendering: pixelated; display: block; }
+img, canvas { display: block; }
 button {
   font: inherit; color: inherit; cursor: pointer; border: 0; min-height: 44px; padding: 6px 12px;
   background: var(--cream); margin: 3px; touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent;
@@ -68,12 +68,14 @@ b, h1, h2 { font-weight: 400; }
 .art > img, .art picture img { width: 100%; height: 100%; }
 
 /* 大廳 */
-.lobby { --r: 133 / 200; container-type: size; background: #1d1809; overflow: hidden; }
-.lobby .art { bottom: 98px; width: clamp(100cqw, calc((100cqh - 98px) * var(--r)), 112cqw); }
-.spot { position: absolute; margin: 0; padding: 0; min-height: 0; background: none !important; box-shadow: none !important; width: 29%; height: 21%; top: 64.5%; transform: translateX(-50%); }
+.lobby { --r: 2 / 3; container-type: size; background: #1d1809; overflow: hidden; }
+.lobby .art { bottom: 44px; width: clamp(100cqw, calc((100cqh - 44px) * var(--r)), 110cqw); }
+.lobby .art { transition: translate .3s steps(6); } .lobby.picked .art { translate: 0 -62px; }
+.spot { position: absolute; margin: 0; padding: 0; min-height: 0; background: none !important; box-shadow: none !important; width: 36%; height: 14%; top: 49.5%; transform: translateX(-50%); }
 .spot:active:not(:disabled) { transform: translateX(-50%) translateY(2px); }
-.spot[data-table=dice] { left: 23.5%; } .spot[data-table=bag] { left: 50.5%; } .spot[data-table=cups] { left: 79%; }
-.spot span { position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%); white-space: nowrap; color: var(--ink); background: var(--cream); padding: 3px 9px; line-height: 1.3;
+.spot[data-table=dice] { left: 22.8%; } .spot[data-table=bag] { left: 50%; top: 65%; width: 40%; height: 18.5%; } .spot[data-table=cups] { left: 76.2%; }
+.spot[data-table=bag] span { bottom: -8px; }
+.spot span { position: absolute; left: 50%; bottom: -26px; transform: translateX(-50%); white-space: nowrap; color: var(--ink); background: var(--cream); padding: 3px 9px; line-height: 1.3;
   box-shadow: 0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink); }
 .spot::before { content: ''; position: absolute; left: calc(50% - 12px); top: -22px; border: 12px solid transparent; border-top: 14px solid var(--gold); border-bottom: 0; filter: drop-shadow(0 3px 0 var(--ink)); opacity: 0; }
 .spot:hover::before, .spot:focus-visible::before, .spot[aria-pressed=true]::before { opacity: 1; animation: nod .6s steps(2, jump-none) infinite; }
@@ -86,32 +88,20 @@ b, h1, h2 { font-weight: 400; }
 
 /* 賭桌頁 */
 .room { display: flex; flex-direction: column; }
-.scene { --r: 199 / 149; flex: 1; min-height: 0; position: relative; overflow: hidden; container-type: size; background: #1d1809; }
+.scene { --r: 4 / 3; flex: 1; min-height: 0; position: relative; overflow: hidden; container-type: size; background: #1d1809; }
 .scene .art { top: 0; }
 .toad { position: absolute; left: 50%; width: 35%; bottom: 47%; transform: translateX(-50%); }
 .toad > img { width: 100%; }
 #toad-img { animation: breathe 1.6s steps(2, jump-none) infinite alternate; transform-origin: 50% 100%; }
 @keyframes breathe { to { transform: scale(1.012, .97); } }
-.toad .mini { position: absolute; width: 30%; left: 35%; }
 .back { position: absolute; left: 6px; top: 6px; font-size: 16px; }
 .speech { position: absolute; right: 8px; top: 8px; max-width: calc(100% - 118px); background: var(--cream); border: 3px solid var(--ink); padding: 4px 10px; font-size: 16px; }
 .felt { position: absolute; inset: 53% 0 9%; display: grid; place-items: center; }
 .burst { position: absolute; left: 50%; top: 45%; z-index: 5; }
-.burst i { position: absolute; width: 24px; height: 24px; background: url(../assets/ball.png) 0 0 / 100% 100%; image-rendering: pixelated; }
+.burst i { position: absolute; width: 24px; height: 24px; background: url(../assets/ball.webp) 0 0 / 100% 100%; }
 
-/* 立體骰 */
-.cam { --d: 74px; width: 0; height: 0; transform-style: preserve-3d; transform: perspective(900px) translateY(10px) rotateX(-48deg); }
-.throw, .cube { position: absolute; transform-style: preserve-3d; }
-.cube i { position: absolute; width: var(--d); height: var(--d); left: calc(var(--d) / -2); top: calc(var(--d) / -2); background: var(--cream); border: 4px solid var(--ink); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 5px; backface-visibility: hidden; }
-.cube b { width: 13px; height: 13px; place-self: center; background: var(--ink); }
-.cube .f1 b { width: 20px; height: 20px; background: var(--rust); grid-area: 2 / 2; }
-.cube .f1 { transform: rotateY(0) translateZ(calc(var(--d) / 2)); background: #efdfa4; }
-.cube .f6 { transform: rotateY(180deg) translateZ(calc(var(--d) / 2)); background: #efdfa4; }
-.cube .f3 { transform: rotateY(90deg) translateZ(calc(var(--d) / 2)); background: #e4d08c; }
-.cube .f4 { transform: rotateY(-90deg) translateZ(calc(var(--d) / 2)); background: #e4d08c; }
-.cube .f2 { transform: rotateX(90deg) translateZ(calc(var(--d) / 2)); }
-.cube .f5 { transform: rotateX(-90deg) translateZ(calc(var(--d) / 2)); }
-.shadow { position: absolute; width: 104px; height: 104px; left: -52px; top: -52px; background: #0f1a05; opacity: .5; transform: translateY(37px) rotateX(90deg); border-radius: 30%; }
+/* 骰子 */
+.die { width: 396px; height: 276px; image-rendering: pixelated; margin-top: -66px; pointer-events: none; }
 
 /* 抽袋 */
 .bag { width: 114px; }
@@ -130,7 +120,7 @@ b, h1, h2 { font-weight: 400; }
 .cup img { width: 88px; transition: transform .32s cubic-bezier(.3, 1.3, .6, 1); }
 .cup.live:hover img, .cup.live:focus-visible img { transform: translateY(-8px); }
 .cup.up img { transform: translateY(-78px) rotate(-7deg); }
-.pea { width: 44px; z-index: 1; margin-top: 46px; }
+.pea { image-rendering: pixelated; width: 66px; z-index: 1; margin-top: 52px; }
 
 /* 操作面板 */
 .panel { background: var(--paper); border-top: 3px solid var(--ink); padding: 8px 10px 10px; display: grid; gap: 7px; }
@@ -176,13 +166,18 @@ ol .none { display: block; }
 .total { display: flex; justify-content: space-between; align-items: baseline; background: var(--olive-d); color: var(--cream); padding: 8px 12px; margin: 4px 0 10px; }
 .total b { font-size: 28px; }
 .trophy { display: flex; justify-content: center; align-items: center; gap: 16px; margin-bottom: 12px; }
-.trophy .portrait { margin: 0; }
+.trophy .portrait { margin: 0; width: 200px; }
 .trophy .badge { width: 104px; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin-bottom: 14px; }
 dd { margin: 0; text-align: right; }
 .box ol { max-height: 96px; overflow: auto; margin-bottom: 14px; border: 3px solid var(--ink); padding: 0 8px; background: var(--paper); }
 
 .box ol.long { max-height: 46dvh; }
+
+.pass { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; margin-bottom: 10px; }
+.pass input { font: inherit; color: var(--ink); background: #fffdf0; border: 3px solid var(--ink); border-radius: 0; height: 44px; padding: 0 10px; width: 100%; min-width: 0; }
+.pass input:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.box .err { color: var(--rust); }
 
 /* ---------- 桌機：掌機外殼 + 雙欄 ---------- */
 @media (min-width: 1000px) {
@@ -194,9 +189,9 @@ dd { margin: 0; text-align: right; }
   .view { max-width: none; height: 100%; min-height: 0; }
   .overlay { position: absolute; }
   .cashout { min-height: 40px; }
-  .lobby { --r: 199 / 149; } .lobby .art { bottom: 0; width: max(100cqw, calc(100cqh * var(--r))); }
-  .spot { width: 30%; height: 26%; top: 57.5%; }
-  .spot[data-table=dice] { left: 18%; } .spot[data-table=bag] { left: 49.8%; } .spot[data-table=cups] { left: 81.5%; }
+  .lobby { --r: 4 / 3; } .lobby.picked .art { translate: 0 -24px; } .lobby .art { bottom: 40px; width: max(100cqw, calc(100cqh * var(--r))); }
+  .spot { width: 28%; height: 20%; top: 58%; }
+  .spot[data-table=dice] { left: 17.2%; } .spot[data-table=bag] { left: 49%; top: 64%; width: 30%; height: 24%; } .spot[data-table=cups] { left: 81.6%; }
   .talk { grid-template-columns: 1fr auto; align-items: center; }
   .talk .row { gap: 10px; } .talk .row button { padding-inline: 12px; }
   .room { flex-direction: row; }

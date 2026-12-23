@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#465522">
 <meta name="description" content="用 $500 滾到 $1500，向圓滾滾的非洲金蟾蜍買一張通行證。">
 <title>金蟾蜍地下賭場</title>
-<link rel="icon" href="assets/toad-idle.png">
+<link rel="icon" href="assets/toad-idle.webp">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -38,8 +38,8 @@
       <main class="page lobby" id="lobby">
         <div class="art">
           <picture>
-            <source media="(max-width: 999px)" srcset="assets/tall.png">
-            <img src="assets/lobby.png" alt="金蟾蜍坐在地下賭場中央，前面有三張賭桌">
+            <source media="(max-width: 999px)" srcset="assets/tall.webp">
+            <img src="assets/lobby.webp" alt="金蟾蜍站在地下賭場的吧檯後面，前面錯落著三張賭桌">
           </picture>
           <button class="spot" data-table="dice" aria-pressed="false"><span>骰子桌</span></button>
           <button class="spot" data-table="bag" aria-pressed="false"><span>抽袋桌</span></button>
@@ -52,15 +52,15 @@
       <main class="page room" id="room" hidden>
         <div class="scene">
           <div class="art">
-            <img src="assets/table.png" alt="">
-            <div class="toad" id="toad"><img id="toad-img" src="assets/toad-idle.png" alt="金蟾蜍"></div>
+            <img src="assets/table.webp" alt="">
+            <div class="toad" id="toad"><img id="toad-img" src="assets/toad-idle.webp" alt="金蟾蜍"></div>
           </div>
           <div class="burst" id="burst"></div>
           <div class="felt" data-game="dice">
-            <div class="cam"><div class="throw" id="throw"><div class="cube" id="cube"></div></div><div class="shadow" id="shadow"></div></div>
+            <canvas class="die" id="die" width="132" height="92" role="img" aria-label="骰子"></canvas>
           </div>
           <div class="felt" data-game="bag">
-            <img class="bag" id="bag" src="assets/bag.png" alt="">
+            <img class="bag" id="bag" src="assets/bag.webp" alt="">
             <div class="ball" id="ball"></div>
           </div>
           <div class="felt" data-game="cups" id="cups"></div>
