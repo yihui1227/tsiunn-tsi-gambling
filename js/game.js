@@ -48,8 +48,8 @@ const TABLES = {
     rule: `猜骰子朝上的點數是奇數還是偶數。猜中拿回下注 ×${CONFIG.DICE_WIN_MULT}，猜錯歸零。` },
   bag: { name: '抽袋桌', go: '抽一球', idle: CONFIG.BAG_REPLACE ? '每次抽 1 球，抽完放回' : '每次抽 1 球，抽完不放回',
     rule: `袋子裡有 ${Logic.fullBag().length} 顆球：${bagOdds(0)?.count ?? 0} 顆空包彈歸零，其他是 ${CONFIG.BAG_BALLS.filter(b => b.mult).map(b => `×${b.mult}`).join('、')}。抽到幾倍就拿回幾倍。` },
-  cups: { name: '猜杯桌', go: '開始洗杯', idle: '看清楚小蟾蜍躲在哪',
-    rule: `先看小蟾蜍在哪，杯子蓋上洗牌後把牠找出來。選對拿回下注 ×${CONFIG.CUP_WIN_MULT}，選錯歸零。連勝越多，洗得越快。` },
+  cups: { name: '猜杯桌', go: '開始洗杯', idle: '看清楚小青蛙躲在哪',
+    rule: `先看小青蛙在哪，杯子蓋上洗牌後把牠找出來。選對拿回下注 ×${CONFIG.CUP_WIN_MULT}，選錯歸零。連勝越多，洗得越快。` },
 };
 const LINES = {
   hello: ['挑一張桌子吧，呱。', '（盯著你，但好像又沒在看你）'],
@@ -228,43 +228,53 @@ async function rollDie(face) {
 }
 
 /* ---------- 猜杯：每個杯子的位置都真的在移動，跟得上就找得到 ---------- */
-const slotX = i => `calc(var(--gap) * ${i - (CONFIG.CUP_COUNT - 1) / 2})`;
+const slotN = i => i - (CONFIG.CUP_COUNT - 1) / 2;
+const nextFrame = () => Promise.race([new Promise(r => requestAnimationFrame(r)), sleep(40)]);
+function placeCup(c, n, y = 0, k = 1) {
+  c.style.setProperty('--n', n); c.style.setProperty('--y', `${y}px`); c.style.setProperty('--k', k);
+}
+/* 杯子只建立一次，每局只是放回原位，不會重新載入圖片 */
 function buildCups() {
-  const pea = new Image(); pea.className = 'pea'; pea.src = 'assets/baby.png'; pea.alt = ''; pea.style.visibility = 'hidden';
-  const list = Array.from({ length: CONFIG.CUP_COUNT }, (_, i) => {
-    const c = document.createElement('button');
-    c.className = 'cup'; c.disabled = true; c.innerHTML = '<img src="assets/cup.webp" alt="">';
-    c.style.transform = `translateX(${slotX(i)})`;
-    c.onclick = () => chooseCup(i);
-    return c;
-  });
-  $('cups').replaceChildren(pea, ...list);
-  cups = { pea, list, slot: list.map((_, i) => i), ball: 0, live: false };
+  if (!cups) {
+    const pea = new Image(); pea.className = 'pea'; pea.src = 'assets/frog.webp'; pea.alt = '';
+    const list = Array.from({ length: CONFIG.CUP_COUNT }, (_, i) => {
+      const c = document.createElement('button');
+      c.className = 'cup'; c.innerHTML = '<img src="assets/cup.webp" alt="">';
+      c.onclick = () => chooseCup(i);
+      return c;
+    });
+    $('cups').replaceChildren(pea, ...list);
+    cups = { pea, list };
+  }
+  Object.assign(cups, { slot: cups.list.map((_, i) => i), ball: 0, live: false });
+  cups.pea.style.visibility = 'hidden';
+  cups.list.forEach((c, i) => { c.className = 'cup'; c.disabled = true; c.style.zIndex = ''; placeCup(c, slotN(i)); });
 }
 function placePea() {
-  cups.pea.style.transform = `translateX(${slotX(cups.slot[cups.ball])})`;
+  cups.pea.style.setProperty('--n', slotN(cups.slot[cups.ball]));
   cups.pea.style.visibility = 'visible';
 }
 async function swapCups(a, b, ms) {
-  const { list, slot } = cups, from = [slot[a], slot[b]];
+  const { list, slot } = cups, A = slotN(slot[a]), B = slotN(slot[b]);
   [slot[a], slot[b]] = [slot[b], slot[a]];
-  const moves = [[a, from[0], from[1], 26, 1.08, 3], [b, from[1], from[0], -20, .92, 1]].map(([i, s, e, y, k, z]) => {
-    list[i].style.zIndex = z;
-    list[i].style.transform = `translateX(${slotX(e)})`;
-    return list[i].animate([
-      { transform: `translate(${slotX(s)}, 0px) scale(1)` },
-      { transform: `translate(${slotX((s + e) / 2)}, ${y}px) scale(${k})` },
-      { transform: `translate(${slotX(e)}, 0px) scale(1)` }], { duration: ms, easing: 'linear' });
-  });
+  list[a].style.zIndex = 3; list[b].style.zIndex = 1;      // a 從前面繞，b 從後面繞
   SFX.tick();
-  await Promise.race([Promise.all(moves.map(m => m.finished)), sleep(ms * 4)]);   // 裝置再慢也等這次交換播完
-  moves.forEach(m => m.finish());
+  for (let p = 0, last = performance.now(); p < 1;) {
+    await nextFrame();
+    const now = performance.now();
+    p = Math.min(1, p + Math.min(now - last, 50) / ms); last = now;   // 裝置卡頓時變慢，不會跳格
+    const arc = Math.sin(p * Math.PI);
+    placeCup(list[a], A + (B - A) * p, 26 * arc, 1 + .08 * arc);
+    placeCup(list[b], B + (A - B) * p, -20 * arc, 1 - .08 * arc);
+  }
+  placeCup(list[a], B); placeCup(list[b], A);
+  list[a].style.zIndex = list[b].style.zIndex = '';
   await sleep(25);
 }
 async function playCups() {
   const n = CONFIG.CUP_COUNT, ms = Logic.cupSpeed(S);
   cups.ball = Logic.randInt(n);
-  $('result').textContent = '小蟾蜍在這裡，看好了';
+  $('result').textContent = '小青蛙在這裡，看好了';
   placePea(); cups.list.forEach(c => c.classList.add('up')); await sleep(1300);
   cups.list.forEach(c => c.classList.remove('up')); await sleep(420);
   cups.pea.style.visibility = 'hidden';
@@ -275,10 +285,10 @@ async function playCups() {
   }
   cups.live = true;
   cups.list.forEach((c, i) => {
-    c.disabled = false; c.classList.add('live'); c.style.zIndex = '';
+    c.disabled = false; c.classList.add('live');
     c.setAttribute('aria-label', `${Logic.slotName(cups.slot[i])}的杯子`);
   });
-  $('result').textContent = '小蟾蜍在哪個杯子？';
+  $('result').textContent = '小青蛙在哪個杯子？';
   $('go').textContent = '選一個杯子';
   cups.list[cups.slot.indexOf(Math.floor(n / 2))].focus({ preventScroll: true });
 }
@@ -391,7 +401,7 @@ function openRestart() {
   $('yes').onclick = reset; $('no').onclick = closeBox; $('no').focus();
 }
 function reset() {
-  S = Logic.newState(); bet = CONFIG.MIN_BET; busy = false; cups = null;
+  S = Logic.newState(); bet = CONFIG.MIN_BET; busy = false; if (cups) buildCups();
   save(); goLobby(); openIntro();
 }
 function openRescue() {
@@ -492,3 +502,5 @@ $('cashout').onclick = () => { if (!busy && Logic.canCashOut(S)) endGame('win');
 /* ---------- 啟動 ---------- */
 drawDie(diePose(5, 30)); goLobby();
 { const saved = load(); saved ? openResume(saved) : openIntro(); }
+
+buildCups();   // 開場就先擺好杯子，圖片會提早載入

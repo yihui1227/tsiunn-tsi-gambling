@@ -20,7 +20,7 @@ const CONFIG = {
   ],
   BAG_REPLACE: true,     // true = 放回重抽；false = 不放回（抽完 10 顆才重新裝滿）
 
-  // C. 猜杯桌：先亮出小蟾蜍的位置，蓋上杯子洗牌，再選一個杯子
+  // C. 猜杯桌：先亮出小青蛙的位置，蓋上杯子洗牌，再選一個杯子
   CUP_COUNT: 3,
   CUP_WIN_MULT: 2,
   CUP_LOSE_MULT: 0,         // 填 -1 = 除了沒收下注，再倒賠一份
