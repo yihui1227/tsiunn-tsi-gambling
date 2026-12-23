@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#465522">
+<meta name="description" content="用 $500 滾到 $1500，向圓滾滾的非洲金蟾蜍買一張通行證。">
+<title>金蟾蜍地下賭場</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="shell">
+  <div class="pad pad-left" aria-hidden="true">
+    <div class="dpad">
+      <button tabindex="-1" data-key="up" class="d-up"></button>
+      <button tabindex="-1" data-key="left" class="d-left"></button>
+      <i></i>
+      <button tabindex="-1" data-key="right" class="d-right"></button>
+      <button tabindex="-1" data-key="down" class="d-down"></button>
+    </div>
+  </div>
+
+  <div class="screen" id="screen">
+    <div class="view" id="view">
+      <header class="status">
+        <div class="stat stat-money">
+          <span class="lbl">籌碼</span>
+          <b><span id="balance"></span><small id="target"></small></b>
+          <div class="bar"><i id="bar"></i></div>
+        </div>
+        <div class="stat"><span class="lbl">剩餘回合</span><b id="rounds"></b></div>
+        <div class="stat" id="streak-box"><span class="lbl">連勝</span><b id="streak"></b><span class="lamp" id="lamp"></span></div>
+      </header>
+
+      <button class="cashout" id="cashout" hidden>收手領獎勵</button>
+
+      <main class="room">
+        <section class="stage" aria-label="莊家金蟾蜍">
+          <div class="backdrop">
+            <canvas id="boss" role="img" aria-label="圓滾滾、眼神空洞的金蟾蜍"></canvas>
+            <div class="burst" id="burst"></div>
+          </div>
+          <p class="speech" id="speech" aria-live="polite"></p>
+        </section>
+
+        <section class="table" aria-label="賭桌">
+          <div class="tabs" id="tabs">
+            <button data-table="dice" aria-pressed="true">骰子桌</button>
+            <button data-table="bag" aria-pressed="false">抽袋桌</button>
+            <button data-table="cards" aria-pressed="false">翻牌桌</button>
+          </div>
+
+          <div class="felt">
+            <div class="game" data-game="dice">
+              <div class="play"><div class="die" id="die"></div></div>
+              <div class="choices">
+                <button class="opt" data-pick="odd" aria-pressed="true">奇數<small>1 3 5</small></button>
+                <button class="opt" data-pick="even" aria-pressed="false">偶數<small>2 4 6</small></button>
+              </div>
+            </div>
+            <div class="game" data-game="bag" hidden>
+              <div class="play bagplay">
+                <div class="ball" id="ball"></div>
+                <canvas id="bag"></canvas>
+              </div>
+              <div class="pool" id="pool"></div>
+            </div>
+            <div class="game" data-game="cards" hidden>
+              <div class="play cards" id="cards"></div>
+            </div>
+          </div>
+          <div class="result" id="result" role="status"></div>
+
+          <div class="bet">
+            <button class="sq" id="bet-down" aria-label="減少下注">-</button>
+            <div class="bet-val"><span class="lbl">下注</span><b id="bet"></b></div>
+            <button class="sq" id="bet-up" aria-label="增加下注">+</button>
+            <button id="bet-half">一半</button>
+            <button id="bet-max">全下</button>
+          </div>
+          <button class="go" id="go"></button>
+        </section>
+
+        <section class="log" aria-label="歷史紀錄">
+          <div class="log-head">
+            <h2>紀錄</h2>
+            <button id="sound" aria-pressed="true">音效 開</button>
+            <button id="restart">重新開始</button>
+          </div>
+          <ol id="log"></ol>
+        </section>
+      </main>
+    </div>
+    <div class="overlay" id="overlay" hidden></div>
+  </div>
+
+  <div class="pad pad-right" aria-hidden="true">
+    <div class="ab">
+      <button tabindex="-1" data-key="b">B</button>
+      <button tabindex="-1" data-key="a">A</button>
+    </div>
+    <div class="grille"><i></i><i></i><i></i><i></i></div>
+  </div>
+</div>
+<script src="js/config.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
