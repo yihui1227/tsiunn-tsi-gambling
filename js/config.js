@@ -5,7 +5,7 @@ const CONFIG = {
   INITIAL_BALANCE: 500,
   TARGET: 1500,
   MIN_BET: 100,          // 最低下注，也是下注單位
-  INITIAL_ROUNDS: 10,    // 初始回合數；填 Infinity 就是無限回合
+  INITIAL_ROUNDS: 6,     // 初始回合數；填 Infinity 就是無限回合
   STREAK_BONUS: 100,     // 連勝時，再贏一場額外獎金
 
   // A. 骰子桌
@@ -24,15 +24,18 @@ const CONFIG = {
   CUP_COUNT: 3,
   CUP_WIN_MULT: 2,
   CUP_LOSE_MULT: 0,         // 填 -1 = 除了沒收下注，再倒賠一份
-  CUP_SWAPS: 8,             // 洗幾次；越多越難
-  CUP_SWAP_MS: 330,         // 每次交換幾毫秒；越小越難
-  CUP_STREAK_FASTER_MS: 45, // 每多一連勝，每次交換再快幾毫秒
-  CUP_MIN_MS: 160,          // 最快不會低於這個速度
+  CUP_SHOW_MS: 1100,        // 開頭亮出小青蛙多久
+  CUP_SWAPS: 12,            // 洗幾次；越多越難
+  CUP_SWAP_MS: 210,         // 每次交換幾毫秒；越小越難
+  CUP_STREAK_FASTER_MS: 20, // 每多一連勝，每次交換再快幾毫秒
+  CUP_MIN_MS: 140,          // 最快不會低於這個速度
+  CUP_ROTATE_CHANCE: 0.35,  // 三個杯子同時換位的機率（0～1）
+  CUP_FAKE_CHANCE: 0.25,    // 假動作（走一半又退回）的機率（0～1）
 
   // 儲值
   CASH_PER_ROUND: 200,   // 現金 $200 = 1 回合
   CHIP_QUICK_ADD: [100, 500],
   TOPUP_PASSWORD: 'admin', // 儲值要輸入的密碼（寫在網頁裡，看得懂程式碼的人找得到）
 
-  SAVE_KEY: 'golden-toad-casino-v2',
+  SAVE_KEY: 'golden-toad-casino-v3',
 };

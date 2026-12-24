@@ -61,7 +61,7 @@ const LINES = {
   streak: ['又贏？你是不是偷看！', '我要生氣了，呱！'],
   bet: ['下這麼大？我喜歡。', '籌碼的味道……好香。'],
   lose: ['籌碼好吃。', '謝謝招待，呱。', '再來一次嘛。'],
-  rich: ['夠買通行證了，要收手嗎？'],
+  rich: ['夠換徽章了，要收手嗎？'],
 };
 const line = key => LINES[key][Logic.randInt(LINES[key].length)];
 const say = key => { $('speech').textContent = line(key); };
@@ -254,35 +254,49 @@ function placePea() {
   cups.pea.style.setProperty('--n', slotN(cups.slot[cups.ball]));
   cups.pea.style.visibility = 'visible';
 }
-async function swapCups(a, b, ms) {
-  const { list, slot } = cups, A = slotN(slot[a]), B = slotN(slot[b]);
-  [slot[a], slot[b]] = [slot[b], slot[a]];
-  list[a].style.zIndex = 3; list[b].style.zIndex = 1;      // a 從前面繞，b 從後面繞
+/* 一次換位：moves = [[杯子, 目的位置], …]，可以兩杯互換或三杯同時輪轉；fake = 走到一半又退回去 */
+async function moveCups(moves, ms, fake) {
+  const { list, slot } = cups;
+  const run = moves.map(([i, to], k) => ({ c: list[i], i, to, A: slotN(slot[i]), B: slotN(to), y: [26, -20, 6][k % 3], k: [.08, -.08, 0][k % 3], z: [3, 1, 2][k % 3] }));
+  run.forEach(m => { m.c.style.zIndex = m.z; });
   SFX.tick();
   for (let p = 0, last = performance.now(); p < 1;) {
     await nextFrame();
     const now = performance.now();
     p = Math.min(1, p + Math.min(now - last, 50) / ms); last = now;   // 裝置卡頓時變慢，不會跳格
-    const arc = Math.sin(p * Math.PI);
-    placeCup(list[a], A + (B - A) * p, 26 * arc, 1 + .08 * arc);
-    placeCup(list[b], B + (A - B) * p, -20 * arc, 1 - .08 * arc);
+    const arc = Math.sin(p * Math.PI), q = fake ? arc * .45 : p;
+    run.forEach(m => placeCup(m.c, m.A + (m.B - m.A) * q, m.y * arc, 1 + m.k * arc));
   }
-  placeCup(list[a], B); placeCup(list[b], A);
-  list[a].style.zIndex = list[b].style.zIndex = '';
-  await sleep(25);
+  run.forEach(m => { if (!fake) slot[m.i] = m.to; placeCup(m.c, slotN(slot[m.i])); m.c.style.zIndex = ''; });
+}
+async function shuffleCups(ms) {
+  const n = CONFIG.CUP_COUNT, { slot } = cups, chance = p => Logic.randInt(100) < p * 100;
+  let lastPair = '';
+  for (let k = 0; k < CONFIG.CUP_SWAPS; k++) {
+    if (n >= 3 && chance(CONFIG.CUP_ROTATE_CHANCE)) {      // 三杯一起輪轉
+      const a = Logic.randInt(n), b = (a + 1 + Logic.randInt(n - 1)) % n;
+      let c; do c = Logic.randInt(n); while (c === a || c === b);
+      await moveCups([[a, slot[b]], [b, slot[c]], [c, slot[a]]], ms * 1.15);
+      lastPair = '';
+      continue;
+    }
+    let a, b, pair;
+    do { a = Logic.randInt(n); b = (a + 1 + Logic.randInt(n - 1)) % n; pair = [a, b].sort().join(); } while (n > 2 && pair === lastPair);   // 不會馬上換回來
+    const swap = [[a, slot[b]], [b, slot[a]]];
+    if (chance(CONFIG.CUP_FAKE_CHANCE)) await moveCups(swap, ms, true);
+    await moveCups(swap, ms);
+    lastPair = pair;
+  }
 }
 async function playCups() {
   const n = CONFIG.CUP_COUNT, ms = Logic.cupSpeed(S);
   cups.ball = Logic.randInt(n);
   $('result').textContent = '小青蛙在這裡，看好了';
-  placePea(); cups.list.forEach(c => c.classList.add('up')); await sleep(1300);
+  placePea(); cups.list.forEach(c => c.classList.add('up')); await sleep(CONFIG.CUP_SHOW_MS);
   cups.list.forEach(c => c.classList.remove('up')); await sleep(420);
   cups.pea.style.visibility = 'hidden';
   $('result').textContent = '洗杯中……';
-  for (let k = 0; k < CONFIG.CUP_SWAPS; k++) {
-    const a = Logic.randInt(n), b = (a + 1 + Logic.randInt(n - 1)) % n;
-    await swapCups(a, b, ms);
-  }
+  await shuffleCups(ms);
   cups.live = true;
   cups.list.forEach((c, i) => {
     c.disabled = false; c.classList.add('live');
@@ -363,9 +377,10 @@ function closeBox() {
 }
 const portrait = mood => `<img class="portrait" src="assets/toad-${mood}.webp" alt="">`;
 function openIntro() {
-  const text = `你在 28 號道路抄近路時，不小心誤闖了『金蟾蜍地下賭場』！
-莊家是一隻圓滾滾、眼神空洞的非洲金蟾蜍。
-想活著離開？先用 ${money(CONFIG.INITIAL_BALANCE)} 滾到 ${money(CONFIG.TARGET)} 買通行證吧！`;
+  const text = `第二關的徽章，就在 28 號道路的『金蟾蜍地下賭場』裡。
+你打聽到入口，推開門走了進去。
+莊家是一隻圓滾滾、眼神空洞的非洲金蟾蜍，徽章就在牠手上。
+想要徽章？先用 ${money(CONFIG.INITIAL_BALANCE)} 滾到 ${money(CONFIG.TARGET)}，把它贏到手！`;
   openBox(`${portrait('idle')}
     <div class="story"><span class="ghost"></span><span id="typed" aria-hidden="true"></span></div>
     <div class="row" style="margin-top:14px"><button data-b id="skip">跳過</button><button class="primary" id="next">顯示全文</button></div>`);
@@ -416,7 +431,7 @@ function openRescue() {
       <div class="ctl"><button id="c0">清除</button><output id="c"></output>${CONFIG.CHIP_QUICK_ADD.map(n => `<button data-chip="${n}">+$${n}</button>`).join('')}</div></div>
     <div class="total"><span>請把現金放進收銀機</span><b id="sum"></b></div>
     <p id="need" role="status"></p>
-    <label class="pass"><span>儲值密碼</span><input id="pass" type="password" autocomplete="off" autocapitalize="off" placeholder="請工作人員輸入"></label>
+    <label class="pass"><span>儲值密碼</span><input id="pass" class="masked" type="text" name="staff-code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other" placeholder="請工作人員輸入"></label>
     <div class="row"><button id="leave">${rich ? '收手領獎勵' : '放棄離場'}</button><button class="primary" id="pay">確認儲值</button></div>`);
   const draw = () => {
     $('need').className = '';
@@ -437,6 +452,7 @@ function openRescue() {
       $('need').className = 'err'; $('need').textContent = $('pass').value ? '密碼不對，請再輸入一次。' : '請先輸入儲值密碼。';
       SFX.lose(); $('pass').value = ''; $('pass').focus(); return;
     }
+    $('pass').value = '';
     Logic.topUp(S, r, c); save(); SFX.coin(); if (at === 'room') { clearResult(); say(table); } closeBox(); render(); };
   $('leave').onclick = () => endGame(rich ? 'win' : 'quit');
   draw(); (rich ? $('leave') : $('r+')).focus();
@@ -446,7 +462,7 @@ function endGame(kind) {
   const win = kind === 'win';
   openBox(`<div class="trophy">${portrait(win ? 'burp' : 'happy')}${win ? '<img class="badge" src="assets/badge.webp" alt="賭場徽章">' : ''}</div>
     <h1>${win ? '恭喜過關！' : '挑戰失敗'}</h1>
-    <p>${win ? '金蟾蜍打了個嗝，把通行證塞進你手裡。獲得賭場徽章，前往下一關！' : '金蟾蜍笑到肚子一直抖，把你推回 28 號道路。下次再來。'}</p>
+    <p>${win ? '金蟾蜍打了個嗝，不甘願地把賭場徽章塞進你手裡。徽章到手，前往下一關！' : '金蟾蜍笑到肚子一直抖，把你推回 28 號道路。徽章還在牠手上，再來挑戰吧！'}</p>
     <dl><dt>最終籌碼</dt><dd>${money(S.balance)}</dd><dt>總回合數</dt><dd>${S.roundsPlayed}</dd>
       <dt>最高連勝</dt><dd>${S.bestStreak}</dd><dt>累積儲值現金</dt><dd>${money(S.totalCashSpent)}</dd></dl>
     <ol id="end-log" tabindex="0" aria-label="每回合紀錄"></ol>
