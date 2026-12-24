@@ -166,7 +166,7 @@ ol .none { display: block; }
 .total b { font-size: 28px; }
 .trophy { display: flex; justify-content: center; align-items: center; gap: 16px; margin-bottom: 12px; }
 .trophy .portrait { margin: 0; width: 200px; }
-.trophy .badge { width: 104px; }
+.trophy .badge { width: 99px; image-rendering: pixelated; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin-bottom: 14px; }
 dd { margin: 0; text-align: right; }
 .box ol { max-height: 96px; overflow: auto; margin-bottom: 14px; border: 3px solid var(--ink); padding: 0 8px; background: var(--paper); }
@@ -215,6 +215,6 @@ dd { margin: 0; text-align: right; }
 @media (max-width: 420px) {
   .bet button { padding-inline: 8px; }
   .overlay { padding: 10px; } .box { padding: 16px; min-width: 0; } .shop { grid-template-columns: minmax(0, 1fr); } .shop .ctl { flex-wrap: wrap; } .shop .ctl { justify-content: space-between; } .shop .ctl button { min-width: 44px; padding: 4px 7px; white-space: nowrap; }
-  .trophy { gap: 8px; } .trophy .portrait { width: 190px; } .trophy .badge { width: 76px; }
+  .trophy { gap: 8px; } .trophy .portrait { width: 190px; } .trophy .badge { width: 66px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition-duration: .01s !important; } }

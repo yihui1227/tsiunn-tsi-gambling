@@ -13,10 +13,10 @@ const CONFIG = {
 
   // B. 抽袋桌：mult = 倍率、count = 顆數、color = 球的顏色
   BAG_BALLS: [
-    { mult: 0, count: 6, color: '#cfc79a' },
-    { mult: 2, count: 2, color: '#7f9440' },
-    { mult: 3, count: 1, color: '#e3b454' },
-    { mult: 5, count: 1, color: '#e0702b' },
+    { mult: 0, count: 3, color: '#cfc79a' },
+    { mult: 1, count: 3, color: '#8fb3a6' },   // ×1 = 退回本金，不算贏，連勝中斷
+    { mult: 2, count: 3, color: '#7f9440' },
+    { mult: 3, count: 1, color: '#e0702b' },
   ],
   BAG_REPLACE: true,     // true = 放回重抽；false = 不放回（抽完 10 顆才重新裝滿）
 
@@ -37,5 +37,5 @@ const CONFIG = {
   CHIP_QUICK_ADD: [100, 500],
   TOPUP_PASSWORD: 'admin', // 儲值要輸入的密碼（寫在網頁裡，看得懂程式碼的人找得到）
 
-  SAVE_KEY: 'golden-toad-casino-v3',
+  SAVE_KEY: 'golden-toad-casino-v4',
 };

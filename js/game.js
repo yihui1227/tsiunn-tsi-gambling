@@ -47,19 +47,20 @@ const TABLES = {
   dice: { name: '骰子桌', go: '擲骰', idle: '選奇數或偶數，再擲骰',
     rule: `猜骰子朝上的點數是奇數還是偶數。猜中拿回下注 ×${CONFIG.DICE_WIN_MULT}，猜錯歸零。` },
   bag: { name: '抽袋桌', go: '抽一球', idle: CONFIG.BAG_REPLACE ? '每次抽 1 球，抽完放回' : '每次抽 1 球，抽完不放回',
-    rule: `袋子裡有 ${Logic.fullBag().length} 顆球：${bagOdds(0)?.count ?? 0} 顆空包彈歸零，其他是 ${CONFIG.BAG_BALLS.filter(b => b.mult).map(b => `×${b.mult}`).join('、')}。抽到幾倍就拿回幾倍。` },
+    rule: `袋子裡有 ${Logic.fullBag().length} 顆球：${bagOdds(0)?.count ?? 0} 顆空包彈歸零，${bagOdds(1) ? `${bagOdds(1).count} 顆 ×1 退回本金，` : ''}其他是 ${CONFIG.BAG_BALLS.filter(b => b.mult > 1).map(b => `×${b.mult}`).join('、')}。` },
   cups: { name: '猜杯桌', go: '開始洗杯', idle: '看清楚小青蛙躲在哪',
     rule: `先看小青蛙在哪，杯子蓋上洗牌後把牠找出來。選對拿回下注 ×${CONFIG.CUP_WIN_MULT}，選錯歸零。連勝越多，洗得越快。` },
 };
 const LINES = {
   hello: ['挑一張桌子吧，呱。', '（盯著你，但好像又沒在看你）'],
   dice: ['奇數還是偶數？我都可以。', '骰子我舔過了，很公平。'],
-  bag: ['十顆球，六顆是空氣。', '不要摸到我的零食。'],
+  bag: [`${Logic.fullBag().length} 顆球，${CONFIG.BAG_BALLS.find(b => !b.mult)?.count ?? 0} 顆是空氣。`, '不要摸到我的零食。'],
   cups: ['眼睛要跟緊喔。', '我手短，但是很快。'],
   win: ['呱。你贏了。', '運氣不錯嘛，呱。', '我的籌碼……'],
   big: ['嗚……那是我存很久的……'],
   streak: ['又贏？你是不是偷看！', '我要生氣了，呱！'],
   bet: ['下這麼大？我喜歡。', '籌碼的味道……好香。'],
+  even: ['還你啦，呱。', '這次先不吃。'],
   lose: ['籌碼好吃。', '謝謝招待，呱。', '再來一次嘛。'],
   rich: ['夠換徽章了，要收手嗎？'],
 };
@@ -139,7 +140,7 @@ function renderLog(ol) {
       : [`${h.no}.`, `${h.table} ${money(h.bet)}　${h.detail}${h.bonus ? `，連勝 +$${h.bonus}` : ''}`, (h.net > 0 ? '+' : '') + money(h.net)];
     cells.forEach((t, i) => {
       const s = document.createElement('span'); s.textContent = t;
-      if (i === 2) s.className = h.type === 'topup' || h.net > 0 ? 'plus' : 'minus';
+      if (i === 2) s.className = h.type === 'topup' || h.net > 0 ? 'plus' : h.net < 0 ? 'minus' : '';
       li.append(s);
     });
     return li;
@@ -342,15 +343,15 @@ async function play() {
   } else await playCups();
 }
 async function finish(e, prefix = '') {
-  const r = $('result');
-  r.className = `result show ${e.win ? 'win' : 'lose'}`;
-  r.textContent = prefix + (e.win ? `贏 +${money(e.net)}` : `沒中 ${money(e.net)}`);
+  const r = $('result'), even = e.mult === 1;   // ×1：退回本金
+  r.className = `result show ${e.win ? 'win' : even ? '' : 'lose'}`;
+  r.textContent = prefix + (e.win ? `贏 +${money(e.net)}` : even ? '退回本金' : `沒中 ${money(e.net)}`);
   if (e.bonus) r.append(Object.assign(document.createElement('small'), { textContent: `含連勝加成 +$${e.bonus}` }));
   render();
-  if (e.win) { SFX.win(); coins(); } else SFX.lose();
+  if (e.win) { SFX.win(); coins(); } else if (even) SFX.tick(); else SFX.lose();
   const huge = e.bet >= (S.balance - e.net) / 2;   // 這一把押了一半以上
-  mood(e.win ? (Logic.canCashOut(S) || e.mult >= 5 || huge ? 'cry' : S.winStreak > 1 ? 'angry' : 'shock') : huge ? 'happy' : 'smug', 4000);
-  say(Logic.canCashOut(S) ? 'rich' : !e.win ? 'lose' : e.mult >= 5 || huge ? 'big' : S.winStreak > 1 ? 'streak' : 'win');
+  mood(even ? 'idle' : e.win ? (Logic.canCashOut(S) || e.mult >= 3 || huge ? 'cry' : S.winStreak > 1 ? 'angry' : 'shock') : huge ? 'happy' : 'smug', 4000);
+  say(Logic.canCashOut(S) ? 'rich' : even ? 'even' : !e.win ? 'lose' : e.mult >= 3 || huge ? 'big' : S.winStreak > 1 ? 'streak' : 'win');
   const rescue = Logic.needsRescue(S);
   await wait(rescue ? 1700 : 500);
   busy = false; render();
